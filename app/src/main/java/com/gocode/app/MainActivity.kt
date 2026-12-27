@@ -65,7 +65,7 @@ fun GoCodeApp() {
                         Text("LEARN • BUILD • LEVEL UP", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
                     }
                     Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
-                        Text("♥ $lives / 10", Modifier.padding(horizontal = 13.dp, vertical = 9.dp), color = Color(0xFFFF7894), fontWeight = FontWeight.Bold)
+                        Text(if (lives == 1) "♥½ LAST HEART" else "♥ $lives / 10", Modifier.padding(horizontal = 13.dp, vertical = 9.dp), color = if (lives == 1) Color(0xFFFFC36B) else Color(0xFFFF7894), fontWeight = FontWeight.Bold)
                     }
                 }
                 when (tab) {
