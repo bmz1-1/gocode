@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -32,11 +33,20 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun GoCodeApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("gocode_progress", ComponentActivity.MODE_PRIVATE) }
     var tab by remember { mutableStateOf("Home") }
-    var lives by remember { mutableIntStateOf(10) }
-    var giftHandled by remember { mutableStateOf(false) }
-    var completed by remember { mutableStateOf(false) }
-    var beginnerHelp by remember { mutableStateOf(true) }
+    var lives by remember { mutableIntStateOf(prefs.getInt("lives", 10)) }
+    var giftHandled by remember { mutableStateOf(prefs.getBoolean("gift_handled", false)) }
+    var completed by remember { mutableStateOf(prefs.getBoolean("lesson_one_done", false)) }
+    var xp by remember { mutableIntStateOf(prefs.getInt("xp", 0)) }
+    var beginnerHelp by remember { mutableStateOf(prefs.getBoolean("beginner_help", true)) }
+
+    LaunchedEffect(lives, giftHandled, completed, xp, beginnerHelp) {
+        prefs.edit().putInt("lives", lives).putBoolean("gift_handled", giftHandled)
+            .putBoolean("lesson_one_done", completed).putInt("xp", xp)
+            .putBoolean("beginner_help", beginnerHelp).apply()
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel, onBackground = Color.White, onSurface = Color.White)) {
         Scaffold(
@@ -69,11 +79,11 @@ fun GoCodeApp() {
                     }
                 }
                 when (tab) {
-                    "Home" -> HomeScreen({ tab = "Learn" }, { tab = "Code" }, completed)
-                    "Learn" -> LearnScreen(onCorrect = { completed = true; lives = (lives + 1).coerceAtMost(10) }, onWrong = { if (lives > 0) lives-- })
+                    "Home" -> HomeScreen({ tab = "Learn" }, { tab = "Code" }, completed, xp)
+                    "Learn" -> LearnScreen(onCorrect = { if (!completed) { completed = true; xp += 25 } }, onWrong = { if (lives > 0) lives-- })
                     "Code" -> CodeScreen(beginnerHelp, { beginnerHelp = it })
-                    "Awards" -> AwardsScreen(completed)
-                    else -> ProfileScreen(beginnerHelp)
+                    "Awards" -> AwardsScreen(completed, xp)
+                    else -> ProfileScreen(beginnerHelp, xp)
                 }
             }
         }
@@ -89,12 +99,13 @@ fun GoCodeApp() {
 }
 
 @Composable
-private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completed: Boolean) {
+private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completed: Boolean, xp: Int) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Your coding journey", fontSize = 25.sp, fontWeight = FontWeight.Bold); Text("Small steps. Real skills. Your next project starts here.", color = Muted) }
         item { CardBlock {
             Text("YOUR PROGRESS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(if (completed) "1 lesson completed" else "Ready to begin?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("$xp XP • Level " + (xp / 100 + 1), color = Accent, fontWeight = FontWeight.Bold)
             LinearProgressIndicator(progress = { if (completed) .12f else 0f }, modifier = Modifier.fillMaxWidth(), color = Accent)
             Text(if (completed) "Keep the momentum going." else "Complete your first lesson to start tracking progress.", color = Muted)
         } }
@@ -168,10 +179,10 @@ private fun CodeScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun AwardsScreen(completed: Boolean) {
+private fun AwardsScreen(completed: Boolean, xp: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Achievements", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Every step counts.", color = Muted)
+        Text("Every step counts. Total: $xp XP", color = Muted)
         FeatureRow("🌱", "First steps", if (completed) "Unlocked • First lesson completed" else "Locked • Complete your first lesson")
         FeatureRow("🔥", "Keep the streak", "Locked • Learn on multiple days")
         FeatureRow("🧩", "Problem solver", "Locked • Complete 10 challenges")
@@ -180,13 +191,13 @@ private fun AwardsScreen(completed: Boolean) {
 }
 
 @Composable
-private fun ProfileScreen(beginnerHelp: Boolean) {
+private fun ProfileScreen(beginnerHelp: Boolean, xp: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Your profile", fontSize = 25.sp, fontWeight = FontWeight.Bold)
         CardBlock {
             Text("CODER LEVEL", color = Muted, fontSize = 11.sp)
-            Text("Level 1 • New coder", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("XP and course statistics will grow as you complete lessons.", color = Muted)
+            Text("Level " + (xp / 100 + 1) + " • " + if (xp < 100) "New coder" else "Growing coder", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("$xp XP earned • " + (100 - (xp % 100)) + " XP to next level", color = Muted)
         }
         FeatureRow("🎯", "Learning goal", "Set a daily goal that works for you.")
         FeatureRow("🔒", "Free forever", "No subscriptions, adverts or paid features.")
