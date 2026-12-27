@@ -91,7 +91,7 @@ fun GoCodeApp() {
             AlertDialog(onDismissRequest = { },
                 title = { Text("A surprise gift arrived!") },
                 text = { Text("Someone awesome gifted you a free refill. Accept 10 free lives now, or carry on without refilling.") },
-                confirmButton = { TextButton(onClick = { lives = 10; giftHandled = true }) { Text("Accept 10 lives") } },
+                confirmButton = { TextButton(onClick = { lives = 10; giftHandled = false }) { Text("Accept 10 lives") } },
                 dismissButton = { TextButton(onClick = { giftHandled = true }) { Text("Not now") } },
                 containerColor = Panel)
         }
