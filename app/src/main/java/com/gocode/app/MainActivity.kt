@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -137,7 +138,6 @@ private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completed: Boole
     }
 }
 
-@Composable
 private data class LessonContent(
     val title: String, val explanation: String, val example: String,
     val question: String, val answers: List<String>, val correctIndex: Int, val feedback: String
