@@ -164,6 +164,11 @@ private fun CodeScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit) {
     var projectName by remember { mutableStateOf(prefs.getString("project_name", "main.py") ?: "main.py") }
     var showSaveDialog by remember { mutableStateOf(false) }
     var showOpenDialog by remember { mutableStateOf(false) }
+    var ignoredSuggestion by remember { mutableStateOf("") }
+    val spellingSuggestion = remember(code) {
+        listOf("pritn" to "print", "improt" to "import", "retrun" to "return", "lenght" to "length")
+            .firstOrNull { (wrong, _) -> Regex("\\b${Regex.escape(wrong)}\\b").containsMatchIn(code) }
+    }
 
     fun checkCode(): String {
         val issues = mutableListOf<String>()
@@ -212,6 +217,21 @@ private fun CodeScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit) {
                 textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFFB8F2D0), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 14.sp),
                 label = { Text("Write Python code") }
             )
+            if (spellingSuggestion != null && ignoredSuggestion != spellingSuggestion.first) {
+                CardBlock {
+                    Text("Possible spelling mistake", color = Color(0xFFFFC36B), fontWeight = FontWeight.Bold)
+                    Text("'${spellingSuggestion.first}' may be '${spellingSuggestion.second}'.", color = Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = {
+                            val pattern = Regex("\\b${Regex.escape(spellingSuggestion.first)}\\b")
+                            code = pattern.replace(code, spellingSuggestion.second)
+                            prefs.edit().putString("last_code", code).apply()
+                            ignoredSuggestion = ""
+                        }, modifier = Modifier.weight(1f)) { Text("Fix it") }
+                        OutlinedButton(onClick = { ignoredSuggestion = spellingSuggestion.first }, modifier = Modifier.weight(1f)) { Text("Ignore") }
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(onClick = { showSaveDialog = true }, modifier = Modifier.weight(1f)) { Text("Save") }
                 OutlinedButton(onClick = { showOpenDialog = true }, modifier = Modifier.weight(1f)) { Text("Open") }
