@@ -101,6 +101,7 @@ fun GoCodeApp() {
 
 @Composable
 private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completed: Boolean, xp: Int) {
+    var selectedCourse by remember { mutableStateOf<String?>(null) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Your coding journey", fontSize = 25.sp, fontWeight = FontWeight.Bold); Text("Small steps. Real skills. Your next project starts here.", color = Muted) }
         item { CardBlock {
@@ -115,14 +116,23 @@ private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completed: Boole
             QuickCard("Open editor", "Try some code", Icons.Default.Code, onCode, Modifier.weight(1f))
         } }
         item { SectionTitle("Your learning path") }
-        item { CourseRow("Python", "Beginner • First steps", "Start course", "🐍") }
-        item { CourseRow("C++", "Beginner • Coming up next", "Explore", "⚙") }
-        item { CourseRow("Lua", "Beginner • Coming up next", "Explore", "🌙") }
+        item { CourseRow("Python", "Beginner • First steps", "Start course", "🐍") { onLearn() } }
+        item { CourseRow("C++", "Beginner • Coming soon", "View details", "⚙") { selectedCourse = "C++" } }
+        item { CourseRow("Lua", "Beginner • Coming soon", "View details", "🌙") { selectedCourse = "Lua" } }
         item { SectionTitle("Coming to GoCode") }
         item { FeatureRow("🌳", "Coding skill tree", "See topics branch out as you learn.") }
         item { FeatureRow("🏆", "Challenge tower", "Take on tougher coding puzzles.") }
         item { FeatureRow("🧠", "AI coding tutor", "Get explanations and hints when you're stuck.") }
         item { FeatureRow("📁", "Project workshop", "Build and save things you create.") }
+    }
+    selectedCourse?.let { course ->
+        AlertDialog(
+            onDismissRequest = { selectedCourse = null },
+            title = { Text("$course course") },
+            text = { Text("The $course course is not available in this prototype yet. Python is the only interactive lesson currently included.") },
+            confirmButton = { TextButton(onClick = { selectedCourse = null }) { Text("Got it") } },
+            containerColor = Panel
+        )
     }
 }
 
@@ -314,7 +324,7 @@ private fun ProfileScreen(beginnerHelp: Boolean, xp: Int) {
             Text("Level " + (xp / 100 + 1) + " • " + if (xp < 100) "New coder" else "Growing coder", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("$xp XP earned • " + (100 - (xp % 100)) + " XP to next level", color = Muted)
         }
-        FeatureRow("🎯", "Learning goal", "Set a daily goal that works for you.")
+        FeatureRow("🎯", "Learning goal", "Daily goal settings are not implemented yet.")
         FeatureRow("🔒", "Free forever", "No subscriptions, adverts or paid features.")
         Text(if (beginnerHelp) "Beginner assistance is on." else "Beginner assistance is off.", color = Muted)
     }
@@ -336,8 +346,8 @@ private fun QuickCard(title: String, subtitle: String, icon: androidx.compose.ui
     }
 }
 @Composable
-private fun CourseRow(name: String, detail: String, action: String, emoji: String) {
-    CardBlock { Row(verticalAlignment = Alignment.CenterVertically) {
+private fun CourseRow(name: String, detail: String, action: String, emoji: String, onClick: () -> Unit) {
+    CardBlock { Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
         Text(emoji, fontSize = 26.sp); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) { Text(name, fontWeight = FontWeight.Bold); Text(detail, color = Muted, fontSize = 12.sp) }
         Text(action, color = Accent, fontSize = 12.sp)
