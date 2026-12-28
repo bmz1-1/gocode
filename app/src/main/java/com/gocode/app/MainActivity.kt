@@ -322,7 +322,7 @@ private fun CodeScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit) {
         return if (results.isEmpty()) "No supported print() output found. This is a limited preview, not a real Python runtime." else results.joinToString("\n")
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Code playground", fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text("Python • Local editor prototype", color = Muted)
         CardBlock {
