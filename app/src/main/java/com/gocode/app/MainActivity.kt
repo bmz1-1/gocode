@@ -1,6 +1,7 @@
 package com.gocode.app
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -34,7 +35,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun GoCodeApp() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("gocode_progress", ComponentActivity.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences("gocode_progress", Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf("Home") }
     var lives by remember { mutableIntStateOf(prefs.getInt("lives", 10)) }
     var giftHandled by remember { mutableStateOf(prefs.getBoolean("gift_handled", false)) }
@@ -157,7 +158,7 @@ private fun LearnScreen(onCorrect: () -> Unit, onWrong: () -> Unit) {
 @Composable
 private fun CodeScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("gocode_projects", ComponentActivity.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences("gocode_projects", Context.MODE_PRIVATE) }
     var code by remember { mutableStateOf(prefs.getString("last_code", "print(\"Hello, GoCode!\")") ?: "print(\"Hello, GoCode!\")") }
     var output by remember { mutableStateOf("Run your code to see supported output here.") }
     var diagnostics by remember { mutableStateOf("No checks run yet.") }
