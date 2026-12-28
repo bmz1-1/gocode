@@ -181,12 +181,12 @@ private fun LearnScreen(completedLessons: Int, onLessonComplete: (Int) -> Unit, 
     val lesson = if (selectedLesson > 0) lessonFor(selectedLesson, difficulty) else null
 
     if (selectedLesson == 0) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text("Python learning path", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("Choose a lesson. Each one builds on the previous lesson.", color = Muted)
                 Text("$completedLessons / 5 lessons completed", color = Accent, fontWeight = FontWeight.Bold)
-                LinearProgressIndicator(progress = { completedLessons / 5f }, modifier = Modifier.fillMaxWidth(), color = Accent)
+                LinearProgressIndicator(progress = { (completedLessons / 5f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
             }
             items(5) { index ->
                 val number = index + 1
