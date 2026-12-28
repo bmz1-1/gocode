@@ -40,12 +40,13 @@ fun GoCodeApp() {
     var lives by remember { mutableIntStateOf(prefs.getInt("lives", 10)) }
     var giftHandled by remember { mutableStateOf(prefs.getBoolean("gift_handled", false)) }
     var completed by remember { mutableStateOf(prefs.getBoolean("lesson_one_done", false)) }
+    var completedLessons by remember { mutableIntStateOf(prefs.getInt("completed_lessons", if (prefs.getBoolean("lesson_one_done", false)) 1 else 0)) }
     var xp by remember { mutableIntStateOf(prefs.getInt("xp", 0)) }
     var beginnerHelp by remember { mutableStateOf(prefs.getBoolean("beginner_help", true)) }
 
-    LaunchedEffect(lives, giftHandled, completed, xp, beginnerHelp) {
+    LaunchedEffect(lives, giftHandled, completed, completedLessons, xp, beginnerHelp) {
         prefs.edit().putInt("lives", lives).putBoolean("gift_handled", giftHandled)
-            .putBoolean("lesson_one_done", completed).putInt("xp", xp)
+            .putBoolean("lesson_one_done", completed).putInt("completed_lessons", completedLessons).putInt("xp", xp)
             .putBoolean("beginner_help", beginnerHelp).apply()
     }
 
@@ -81,7 +82,7 @@ fun GoCodeApp() {
                 }
                 when (tab) {
                     "Home" -> HomeScreen({ tab = "Learn" }, { tab = "Code" }, completed, xp)
-                    "Learn" -> LearnScreen(onCorrect = { if (!completed) { completed = true; xp += 25 } }, onWrong = { if (lives > 0) lives-- })
+                    "Learn" -> LearnScreen(completedLessons = completedLessons, onLessonComplete = { lessonNumber -> if (lessonNumber > completedLessons) { completedLessons = lessonNumber; completed = true; xp += 25 } }, onWrong = { if (lives > 0) lives-- })
                     "Code" -> CodeScreen(beginnerHelp, { beginnerHelp = it })
                     "Awards" -> AwardsScreen(completed, xp)
                     else -> ProfileScreen(beginnerHelp, xp)
@@ -137,34 +138,140 @@ private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completed: Boole
 }
 
 @Composable
-private fun LearnScreen(onCorrect: () -> Unit, onWrong: () -> Unit) {
-    var answered by remember { mutableStateOf(false) }
-    var feedback by remember { mutableStateOf<String?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Python • Lesson 1", color = Accent, fontWeight = FontWeight.Bold)
-        Text("Meet the print() function", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("In Python, print() displays information on the screen.", color = Muted)
-        CardBlock {
-            Text("Example", color = Muted)
-            Text("print(\"Hello, world!\")", color = Color(0xFF9FE6C0), fontSize = 18.sp)
-            Text("Output: Hello, world!", color = Muted)
-        }
-        Text("Quick check", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text("Which command displays text in Python?")
-        listOf("show(\"Hello\")", "print(\"Hello\")", "echo(\"Hello\")").forEachIndexed { index, answer ->
-            OutlinedButton(onClick = {
-                if (!answered) {
-                    answered = true
-                    if (index == 1) { feedback = "Correct! print() displays text."; onCorrect() }
-                    else { feedback = "Not quite. Review the example and try again."; onWrong() }
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text(answer) }
-        }
-        feedback?.let { Text(it, color = Accent) }
-        if (answered) TextButton(onClick = { answered = false; feedback = null }) { Text("Try again") }
-    }
+private data class LessonContent(
+    val title: String, val explanation: String, val example: String,
+    val question: String, val answers: List<String>, val correctIndex: Int, val feedback: String
+)
+
+private fun lessonFor(number: Int, difficulty: String): LessonContent {
+    val beginner = listOf(
+        LessonContent("Meet print()", "print() displays text or values in the output.", "print(\"Hello, world!\")", "Which command displays text?", listOf("show(\"Hi\")", "print(\"Hi\")", "echo(\"Hi\")"), 1, "print() sends text to the output."),
+        LessonContent("Variables", "A variable gives a value a name so you can use it later.", "name = \"Alex\"\nprint(name)", "Which line stores 12 in score?", listOf("score == 12", "score = 12", "12 = score"), 1, "A single = assigns a value to a variable."),
+        LessonContent("Numbers and maths", "Python can calculate with numbers using +, -, * and /.", "total = 4 + 3\nprint(total)", "What does 6 * 2 calculate?", listOf("8", "12", "62"), 1, "The * operator means multiplication."),
+        LessonContent("Getting input", "input() asks the person running a program to type something. It returns text.", "name = input(\"Your name: \")", "Which function asks the user to type?", listOf("input()", "ask()", "type()"), 0, "input() reads text entered by the user."),
+        LessonContent("Making decisions", "An if statement runs its indented block only when its condition is true.", "age = 15\nif age >= 13:\n    print(\"Teen\")", "Which keyword starts a condition?", listOf("when", "if", "check"), 1, "if starts a conditional statement.")
+    )
+    val intermediate = listOf(
+        LessonContent("Print and formatting", "f-strings insert values into text using braces.", "name = \"Mia\"\nprint(f\"Hello, {name}!\")", "What appears when name is Sam?", listOf("Hello, {name}!", "Hello, Sam!", "name"), 1, "An f-string replaces {name} with the variable's value."),
+        LessonContent("Variables and types", "Variables can refer to different data types. int() converts suitable text to an integer.", "level_text = \"8\"\nlevel = int(level_text)", "What is the type of level?", listOf("str", "int", "bool"), 1, "int() converts the text 8 into the integer 8."),
+        LessonContent("Maths and remainder", "% gives the remainder after division.", "remainder = 17 % 5", "What is 17 % 5?", listOf("2", "3", "3.4"), 0, "5 goes into 17 three times, leaving 2."),
+        LessonContent("Input validation", "Input is text by default. Convert it before doing numeric comparisons.", "age = int(input(\"Age: \"))", "Why use int() here?", listOf("To turn input into a number", "To print the input", "To make it a list"), 0, "int() allows numeric operations and comparisons."),
+        LessonContent("Combining conditions", "and requires both conditions to be true. or requires at least one.", "if score >= 50 and lives > 0:\n    print(\"Continue\")", "When is an and condition true?", listOf("When either side is true", "When both sides are true", "When neither is true"), 1, "and is true only when both conditions are true.")
+    )
+    val expert = listOf(
+        LessonContent("Output and expressions", "Function arguments can be expressions. Python evaluates them before calling print().", "value = 6\nprint(value ** 2)", "What is printed?", listOf("12", "36", "64"), 1, "** is exponentiation, so 6 squared is 36."),
+        LessonContent("Mutable variables", "Assignment binds a name to an object. Reassignment changes what the name refers to.", "count = 3\ncount = count + 2", "What is count after both lines?", listOf("3", "5", "6"), 1, "The second line reads 3, adds 2, then stores 5."),
+        LessonContent("Operator precedence", "Multiplication is evaluated before addition unless parentheses change the order.", "result = 2 + 3 * 4", "What is result?", listOf("20", "14", "24"), 1, "3 * 4 is evaluated first, then 2 is added."),
+        LessonContent("Input and exceptions", "Converting arbitrary input with int() can raise ValueError if the text is not a valid integer.", "try:\n    age = int(raw_age)\nexcept ValueError:\n    print(\"Enter a whole number\")", "Which exception can int(\"hello\") raise?", listOf("ValueError", "IndexError", "KeyError"), 0, "Invalid integer text raises ValueError."),
+        LessonContent("Boolean logic", "Comparisons produce booleans. not reverses a boolean value.", "ready = True\nprint(not ready)", "What does not True evaluate to?", listOf("True", "False", "None"), 1, "not reverses True to False.")
+    )
+    val source = when (difficulty) { "Intermediate" -> intermediate; "Expert" -> expert; else -> beginner }
+    return source[(number - 1).coerceIn(0, source.lastIndex)]
 }
 
+@Composable
+private fun LearnScreen(completedLessons: Int, onLessonComplete: (Int) -> Unit, onWrong: () -> Unit) {
+    var selectedLesson by remember { mutableIntStateOf(0) }
+    var difficulty by remember { mutableStateOf("Beginner") }
+    var showDifficulty by remember { mutableStateOf(false) }
+    var answered by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<String?>(null) }
+    val lesson = if (selectedLesson > 0) lessonFor(selectedLesson, difficulty) else null
+
+    if (selectedLesson == 0) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Text("Python learning path", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Choose a lesson. Each one builds on the previous lesson.", color = Muted)
+                Text("$completedLessons / 5 lessons completed", color = Accent, fontWeight = FontWeight.Bold)
+                LinearProgressIndicator(progress = { completedLessons / 5f }, modifier = Modifier.fillMaxWidth(), color = Accent)
+            }
+            items(5) { index ->
+                val number = index + 1
+                val unlocked = number <= completedLessons + 1
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = unlocked) {
+                        selectedLesson = number
+                        showDifficulty = true
+                        answered = false
+                        feedback = null
+                    },
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (number <= completedLessons) "✓" else if (unlocked) "▶" else "🔒", color = Accent, fontSize = 20.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Lesson $number", color = Muted, fontSize = 11.sp)
+                            Text(listOf("Meet print()", "Variables", "Numbers and maths", "Getting input", "Making decisions")[index], fontWeight = FontWeight.Bold)
+                        }
+                        Text(if (number <= completedLessons) "Completed" else if (unlocked) "Start" else "Locked", color = if (unlocked) Accent else Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+            item { Text("Complete a lesson correctly to unlock the next one. You can replay completed lessons.", color = Muted, fontSize = 12.sp) }
+        }
+    } else if (showDifficulty) {
+        AlertDialog(
+            onDismissRequest = { showDifficulty = false; selectedLesson = 0 },
+            title = { Text("Choose your difficulty") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Beginner", "Intermediate", "Expert").forEach { level ->
+                        OutlinedButton(onClick = {
+                            difficulty = level
+                            showDifficulty = false
+                            answered = false
+                            feedback = null
+                        }, modifier = Modifier.fillMaxWidth()) { Text(level) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDifficulty = false; selectedLesson = 0 }) { Text("Cancel") } },
+            containerColor = Panel
+        )
+    } else if (lesson != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(onClick = { selectedLesson = 0; answered = false; feedback = null }) { Text("← All lessons") }
+            Text("Python • Lesson $selectedLesson • $difficulty", color = Accent, fontWeight = FontWeight.Bold)
+            Text(lesson.title, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(lesson.explanation, color = Muted)
+            CardBlock {
+                Text("Example", color = Muted, fontWeight = FontWeight.Bold)
+                Text(lesson.example, color = Color(0xFF9FE6C0), fontSize = 15.sp)
+            }
+            Text("Knowledge check", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(lesson.question)
+            lesson.answers.forEachIndexed { index, answer ->
+                OutlinedButton(
+                    onClick = {
+                        if (!answered) {
+                            answered = true
+                            if (index == lesson.correctIndex) {
+                                feedback = "Correct! " + lesson.feedback
+                                onLessonComplete(selectedLesson)
+                            } else {
+                                feedback = "Not quite. Review the explanation and try again."
+                                onWrong()
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !answered
+                ) { Text(answer) }
+            }
+            feedback?.let { Text(it, color = if (it.startsWith("Correct")) Color(0xFF9FE6C0) else Color(0xFFFFC36B)) }
+            if (answered && feedback?.startsWith("Correct") == true) {
+                Button(onClick = { selectedLesson = 0; answered = false; feedback = null }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (selectedLesson < 5) "Back to lessons" else "Finish course")
+                }
+            } else if (answered) {
+                TextButton(onClick = { answered = false; feedback = null }) { Text("Try again") }
+            }
+        }
+    }
+}
 @Composable
 private fun CodeScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit) {
     val context = LocalContext.current
