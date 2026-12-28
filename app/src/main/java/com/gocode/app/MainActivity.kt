@@ -208,6 +208,18 @@ private val pythonSections = listOf(
  q("Generators","yield produces a value from a generator and pauses its execution.","def numbers():\n    yield 1\n    yield 2","What does yield produce here?","Generated values","A dictionary","A syntax error",0,"Each yield provides the next value as the generator is iterated."),
  q("Sort with a key","sorted() can use key to calculate the value used for ordering.","words = [\"pear\", \"fig\", \"banana\"]\nprint(sorted(words, key=len)[0])","Which word comes first?","banana","pear","fig",2,"Sorting by length puts the three-letter word fig first."),
  q("Object equality","== checks value equality, while is checks object identity.","a = [1]\nb = [1]\nprint(a == b)","What is displayed?","True","False","None",0,"The lists have equal contents, so == is True.")
+ )),
+ PythonSection("Mastery — Think Like a Programmer","Combine core Python skills to solve larger problems.",listOf(
+ q("Nested loops","A nested loop is a loop inside another loop.","for row in range(2):\n    for col in range(3):\n        print(row, col)","How many times does print run?","2","3","6",2,"The outer loop runs twice and the inner loop runs three times each time: 2 × 3 = 6."),
+ q("Dictionary update","Assigning to an existing dictionary key replaces its value.","scores = {\"Ada\": 8}\nscores[\"Ada\"] = 10","What is scores[\"Ada\"] now?","8","10","None",1,"The assignment updates the value stored under the Ada key."),
+ q("Set membership","The in operator checks whether a value is present in a collection.","allowed = {\"red\", \"blue\"}\nprint(\"red\" in allowed)","What is displayed?","True","False","red",0,"red is one of the values in the set."),
+ q("String formatting","An f-string inserts expressions inside curly braces.","name = \"Sam\"\nprint(f\"Hi {name}!\")","What is displayed?","Hi name!","Hi Sam!","Hi {name}!",1,"The expression inside the braces is replaced with the value of name."),
+ q("Slice a list","A slice selects part of a sequence; the ending index is excluded.","values = [10, 20, 30, 40]\nprint(values[1:3])","What is displayed?","[10, 20]","[20, 30]","[20, 30, 40]",1,"The slice starts at index 1 and stops before index 3."),
+ q("Check for a key","The in operator can test whether a key exists in a dictionary.","person = {\"name\": \"Kai\"}\nprint(\"age\" in person)","What is displayed?","True","False","age",1,"The dictionary has a name key but no age key."),
+ q("Use any","any() returns True if at least one item in an iterable is truthy.","print(any([False, False, True]))","What is displayed?","True","False","None",0,"At least one item is True, so any() returns True."),
+ q("Use all","all() returns True only when every item in an iterable is truthy.","print(all([True, True, False]))","What is displayed?","True","False","0",1,"One item is False, so all() returns False."),
+ q("Sort without changing","sorted() returns a new sorted list and leaves the original iterable unchanged.","numbers = [3, 1, 2]\nresult = sorted(numbers)","What is numbers still equal to?","[1, 2, 3]","[3, 1, 2]","[2, 1, 3]",1,"sorted() creates a new list; it does not change numbers."),
+ q("Choose the right tool","A function is useful when you need to reuse a named set of instructions.","def area(width, height):\n    return width * height","What does area(3, 4) return?","7","12","34",1,"The function multiplies width by height: 3 × 4 = 12.")
  ))
 )
 
@@ -226,9 +238,9 @@ private fun LearnScreen(completedQuestions: Int, onQuestionComplete: () -> Unit,
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text("Python learning path", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("50 small steps. Every section builds on the last.", color = Muted)
-                Text(completedQuestions.toString() + " / 50 questions completed", color = Accent, fontWeight = FontWeight.Bold)
-                LinearProgressIndicator(progress = { (completedQuestions / 50f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
+                Text("60 small steps. Every section builds on the last.", color = Muted)
+                Text(completedQuestions.toString() + " / 60 questions completed", color = Accent, fontWeight = FontWeight.Bold)
+                LinearProgressIndicator(progress = { (completedQuestions / 60f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
             }
             items(pythonSections.size) { index ->
                 val start = index * 10
