@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
 
 private val Bg = Color(0xFF0B1020)
 private val Panel = Color(0xFF151D31)
@@ -46,11 +47,26 @@ fun GoCodeApp() {
     var completedLessons by remember { mutableIntStateOf(prefs.getInt("completed_questions", 0)) }
     var xp by remember { mutableIntStateOf(prefs.getInt("xp", 0)) }
     var beginnerHelp by remember { mutableStateOf(prefs.getBoolean("beginner_help", true)) }
+    var dailyCount by remember { mutableIntStateOf(prefs.getInt("daily_count", 0)) }
+    var dailyGoal by remember { mutableIntStateOf(prefs.getInt("daily_goal", 5)) }
+    var streak by remember { mutableIntStateOf(prefs.getInt("streak", 0)) }
+    var lastActiveDate by remember { mutableStateOf(prefs.getString("last_active_date", "") ?: "") }
 
-    LaunchedEffect(lives, giftHandled, completed, completedLessons, xp, beginnerHelp) {
+    fun recordDailyProgress() {
+        val today = LocalDate.now().toString()
+        if (lastActiveDate != today) {
+            streak = if (lastActiveDate == LocalDate.now().minusDays(1).toString()) streak + 1 else 1
+            lastActiveDate = today
+            dailyCount = 0
+        }
+        dailyCount += 1
+    }
+
+    LaunchedEffect(lives, giftHandled, completed, completedLessons, xp, beginnerHelp, dailyCount, dailyGoal, streak, lastActiveDate) {
         prefs.edit().putInt("lives", lives).putBoolean("gift_handled", giftHandled)
             .putBoolean("lesson_one_done", completed).putInt("completed_lessons", completedLessons).putInt("completed_questions", completedLessons).putInt("xp", xp)
-            .putBoolean("beginner_help", beginnerHelp).apply()
+            .putBoolean("beginner_help", beginnerHelp).putInt("daily_count", dailyCount).putInt("daily_goal", dailyGoal)
+            .putInt("streak", streak).putString("last_active_date", lastActiveDate).apply()
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel, onBackground = Color.White, onSurface = Color.White)) {
@@ -84,8 +100,8 @@ fun GoCodeApp() {
                     }
                 }
                 when (tab) {
-                    "Home" -> HomeScreen({ tab = "Learn" }, { tab = "Code" }, completedLessons, xp)
-                    "Learn" -> LearnScreen(completedQuestions = completedLessons, onQuestionComplete = { completedLessons += 1; completed = true; xp += 5 }, onWrong = { if (lives > 0) lives-- })
+                    "Home" -> HomeScreen({ tab = "Learn" }, { tab = "Code" }, completedLessons, xp, dailyCount, dailyGoal, streak, { dailyGoal = it })
+                    "Learn" -> LearnScreen(completedQuestions = completedLessons, onQuestionComplete = { completedLessons += 1; completed = true; xp += 5; recordDailyProgress() }, onWrong = { if (lives > 0) lives-- })
                     "Code" -> CodeScreen(beginnerHelp, { beginnerHelp = it })
                     "Awards" -> AwardsScreen(completed, xp)
                     else -> ProfileScreen(beginnerHelp, { beginnerHelp = it }, xp)
@@ -104,7 +120,7 @@ fun GoCodeApp() {
 }
 
 @Composable
-private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completedLessons: Int, xp: Int) {
+private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completedLessons: Int, xp: Int, dailyCount: Int, dailyGoal: Int, streak: Int, onGoalChange: (Int) -> Unit) {
     var selectedCourse by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Your coding journey", fontSize = 25.sp, fontWeight = FontWeight.Bold); Text("Small steps. Real skills. Your next project starts here.", color = Muted) }
@@ -112,8 +128,27 @@ private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completedLessons
             Text("YOUR PROGRESS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(if (completedLessons > 0) "$completedLessons questions completed" else "Ready to begin?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("$xp XP • Level " + (xp / 100 + 1), color = Accent, fontWeight = FontWeight.Bold)
-            LinearProgressIndicator(progress = { (completedLessons / 50f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
+            LinearProgressIndicator(progress = { (completedLessons / 60f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
             Text(if (completedLessons > 0) "Your next lesson is ready when you are." else "Complete your first lesson to start tracking progress.", color = Muted)
+        } }
+        item { CardBlock {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("DAILY CODING GOAL", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("$dailyCount / $dailyGoal questions", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("🔥 $streak day streak", color = Color(0xFFFFC36B), fontWeight = FontWeight.Bold)
+                    Text("Keep your practice consistent", color = Muted, fontSize = 10.sp)
+                }
+            }
+            LinearProgressIndicator(progress = { (dailyCount.toFloat() / dailyGoal).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(3, 5, 10).forEach { goal ->
+                    FilterChip(selected = dailyGoal == goal, onClick = { onGoalChange(goal) }, label = { Text("$goal / day") })
+                }
+            }
+            Text(if (dailyCount >= dailyGoal) "Daily goal complete. Great work!" else "A few focused questions each day add up.", color = Muted, fontSize = 12.sp)
         } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             QuickCard("Continue learning", "Python basics", Icons.Default.MenuBook, onLearn, Modifier.weight(1f))
