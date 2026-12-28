@@ -43,13 +43,13 @@ fun GoCodeApp() {
     var lives by remember { mutableIntStateOf(prefs.getInt("lives", 10)) }
     var giftHandled by remember { mutableStateOf(prefs.getBoolean("gift_handled", false)) }
     var completed by remember { mutableStateOf(prefs.getBoolean("lesson_one_done", false)) }
-    var completedLessons by remember { mutableIntStateOf(prefs.getInt("completed_lessons", if (prefs.getBoolean("lesson_one_done", false)) 1 else 0)) }
+    var completedLessons by remember { mutableIntStateOf(prefs.getInt("completed_questions", 0)) }
     var xp by remember { mutableIntStateOf(prefs.getInt("xp", 0)) }
     var beginnerHelp by remember { mutableStateOf(prefs.getBoolean("beginner_help", true)) }
 
     LaunchedEffect(lives, giftHandled, completed, completedLessons, xp, beginnerHelp) {
         prefs.edit().putInt("lives", lives).putBoolean("gift_handled", giftHandled)
-            .putBoolean("lesson_one_done", completed).putInt("completed_lessons", completedLessons).putInt("xp", xp)
+            .putBoolean("lesson_one_done", completed).putInt("completed_lessons", completedLessons).putInt("completed_questions", completedLessons).putInt("xp", xp)
             .putBoolean("beginner_help", beginnerHelp).apply()
     }
 
@@ -85,7 +85,7 @@ fun GoCodeApp() {
                 }
                 when (tab) {
                     "Home" -> HomeScreen({ tab = "Learn" }, { tab = "Code" }, completedLessons, xp)
-                    "Learn" -> LearnScreen(completedLessons = completedLessons, onLessonComplete = { lessonNumber -> if (lessonNumber > completedLessons) { completedLessons = lessonNumber; completed = true; xp += 25 } }, onWrong = { if (lives > 0) lives-- })
+                    "Learn" -> LearnScreen(completedQuestions = completedLessons, onQuestionComplete = { completedLessons += 1; completed = true; xp += 5 }, onWrong = { if (lives > 0) lives-- })
                     "Code" -> CodeScreen(beginnerHelp, { beginnerHelp = it })
                     "Awards" -> AwardsScreen(completed, xp)
                     else -> ProfileScreen(beginnerHelp, { beginnerHelp = it }, xp)
@@ -112,7 +112,7 @@ private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completedLessons
             Text("YOUR PROGRESS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(if (completedLessons > 0) "$completedLessons lessons completed" else "Ready to begin?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("$xp XP • Level " + (xp / 100 + 1), color = Accent, fontWeight = FontWeight.Bold)
-            LinearProgressIndicator(progress = { (completedLessons / 5f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
+            LinearProgressIndicator(progress = { (completedLessons / 50f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
             Text(if (completedLessons > 0) "Your next lesson is ready when you are." else "Complete your first lesson to start tracking progress.", color = Muted)
         } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -144,133 +144,166 @@ private data class LessonContent(
     val title: String, val explanation: String, val example: String,
     val question: String, val answers: List<String>, val correctIndex: Int, val feedback: String
 )
+private data class PythonSection(val name: String, val subtitle: String, val lessons: List<LessonContent>)
+private fun q(t:String,e:String,x:String,p:String,a:String,b:String,c:String,k:Int,f:String) =
+    LessonContent(t,e,x,p,listOf(a,b,c),k,f)
 
-private fun lessonFor(number: Int, difficulty: String): LessonContent {
-    val beginner = listOf(
-        LessonContent("Meet print()", "print() displays text or values in the output. The text inside quotation marks is what appears; the print() command itself is not shown.", "print(\"Hello, world!\")", "Run the example above. What exact text appears in the output?", listOf("Hello, world!", "print(\"Hello, world!\")", "Nothing appears"), 0, "Correct! print() displays the text inside the quotation marks, so the output is Hello, world!"),
-        LessonContent("Variables", "A variable gives a value a name so you can use it later. print(name) displays the value stored in name.", "name = \"Alex\"\nprint(name)", "What appears in the output when this example runs?", listOf("Alex", "name", "Hello, Alex!"), 0, "The variable name stores the text Alex, and print(name) displays Alex."),
-        LessonContent("Numbers and maths", "Python can calculate with numbers using +, -, * and /. The example adds 4 and 3, then displays the result.", "total = 4 + 3\nprint(total)", "What number appears in the output?", listOf("43", "7", "12"), 1, "4 + 3 equals 7, so print(total) displays 7."),
-        LessonContent("Getting input", "input() asks the person running a program to type something. It returns the text they enter and stores it in the name variable.", "name = input(\"Your name: \")", "What happens when this line runs?", listOf("It asks the user to enter text and stores it in name", "It automatically prints Hello", "It adds two numbers"), 0, "input() displays the prompt and stores the entered text in name."),
-        LessonContent("Making decisions", "An if statement checks a condition. In this example, age is 15 and 15 is greater than or equal to 13, so the indented print() line runs.", "age = 15\nif age >= 13:\n    print(\"Teen\")", "What does this example display?", listOf("Teen", "15", "Nothing"), 0, "The condition 15 >= 13 is true, so the program displays Teen."),
-    )
-    val intermediate = listOf(
-        LessonContent("Print and formatting", "f-strings insert variable values into text using braces.", "name = \"Sam\"\nprint(f\"Hello, {name}!\")", "What appears when this example runs?", listOf("Hello, {name}!", "Hello, Sam!", "Sam"), 1, "The f-string replaces {name} with Sam, so the output is Hello, Sam!."),
-        LessonContent("Variables and types", "Variables can refer to different data types. int() converts suitable text to an integer.", "level_text = \"8\"\nlevel = int(level_text)", "What is the type of level?", listOf("str", "int", "bool"), 1, "int() converts the text 8 into the integer 8."),
-        LessonContent("Maths and remainder", "% gives the remainder after division.", "remainder = 17 % 5", "What is 17 % 5?", listOf("2", "3", "3.4"), 0, "5 goes into 17 three times, leaving 2."),
-        LessonContent("Input validation", "Input is text by default. Convert it before doing numeric comparisons.", "age = int(input(\"Age: \"))", "Why use int() here?", listOf("To turn input into a number", "To print the input", "To make it a list"), 0, "int() allows numeric operations and comparisons."),
-        LessonContent("Combining conditions", "and requires both conditions to be true. or requires at least one.", "if score >= 50 and lives > 0:\n    print(\"Continue\")", "When is an and condition true?", listOf("When either side is true", "When both sides are true", "When neither is true"), 1, "and is true only when both conditions are true.")
-    )
-    val expert = listOf(
-        LessonContent("Output and expressions", "Function arguments can be expressions. Python evaluates them before calling print().", "value = 6\nprint(value ** 2)", "What is printed?", listOf("12", "36", "64"), 1, "** is exponentiation, so 6 squared is 36."),
-        LessonContent("Mutable variables", "Assignment binds a name to an object. Reassignment changes what the name refers to.", "count = 3\ncount = count + 2", "What is count after both lines?", listOf("3", "5", "6"), 1, "The second line reads 3, adds 2, then stores 5."),
-        LessonContent("Operator precedence", "Multiplication is evaluated before addition unless parentheses change the order.", "result = 2 + 3 * 4", "What is result?", listOf("20", "14", "24"), 1, "3 * 4 is evaluated first, then 2 is added."),
-        LessonContent("Input and exceptions", "Converting arbitrary input with int() can raise ValueError if the text is not a valid integer.", "try:\n    age = int(raw_age)\nexcept ValueError:\n    print(\"Enter a whole number\")", "Which exception can int(\"hello\") raise?", listOf("ValueError", "IndexError", "KeyError"), 0, "Invalid integer text raises ValueError."),
-        LessonContent("Boolean logic", "Comparisons produce booleans. not reverses a boolean value.", "ready = True\nprint(not ready)", "What does not True evaluate to?", listOf("True", "False", "None"), 1, "not reverses True to False.")
-    )
-    val source = when (difficulty) { "Intermediate" -> intermediate; "Expert" -> expert; else -> beginner }
-    return source[(number - 1).coerceIn(0, source.lastIndex)]
-}
+private val pythonSections = listOf(
+ PythonSection("Newbie — The Python's Tail","The building blocks: your first commands and how Python reads code.",listOf(
+ q("Your first command","print() displays information in the output.","print(\"Hello!\")","What text appears?","Hello!","print(Hello!)","Nothing",0,"The text inside the quotes is displayed."),
+ q("Text needs quotes","Text values are written inside quotation marks.","print(\"Python\")","Which part is the text value?","\"Python\"","print","()",0,"Python is the string between the quotation marks."),
+ q("Uppercase matters","Python names are case-sensitive.","print(\"Hi\")","Which spelling is the built-in command?","PRINT","print","Print",1,"The built-in function is written in lowercase: print."),
+ q("Run in order","Python normally runs statements from top to bottom.","print(\"First\")\nprint(\"Second\")","Which word appears first?","Second","First","Both together",1,"The first print statement runs before the second."),
+ q("Comments","A # starts a comment that Python ignores when running the program.","# Say hello\nprint(\"Hello\")","What does the line starting with # do?","Displays a hashtag","Creates a variable","Adds a comment",2,"The # line is a comment for people reading the code."),
+ q("Spaces in text","Spaces inside quotation marks are part of the text.","print(\"Hello there\")","What is displayed?","Hellothere","Hello there","Hello  there",1,"The single space inside the quotes is preserved."),
+ q("Print a number","print() can display numbers as well as text.","print(12)","What appears in the output?","\"12\"","twelve","12",2,"The number 12 is displayed."),
+ q("Add numbers","The + operator adds numbers.","print(2 + 3)","What is the result?","23","5","6",1,"2 plus 3 equals 5."),
+ q("A name for a value","A variable stores a value under a name.","score = 10\nprint(score)","What appears?","score","10","0",1,"score refers to the value 10."),
+ q("Your first mini-program","You can combine variables and print() in a short program.","pet = \"cat\"\nprint(pet)","What does this program display?","pet","cat","print(pet)",1,"The variable pet stores the text cat.")
+ )),
+ PythonSection("Beginner — First Steps","Build confidence with variables, types, input and calculations.",listOf(
+ q("Changing a variable","A new assignment replaces the value a variable refers to.","coins = 4\ncoins = 9\nprint(coins)","What is displayed?","4","9","13",1,"The second assignment changes coins to 9."),
+ q("Joining text","The + operator joins strings together.","first = \"Go\"\nlast = \"Code\"\nprint(first + last)","What is displayed?","Go Code","GoCode","firstlast",1,"Joining strings does not add a space automatically."),
+ q("Booleans","True and False are Boolean values.","is_ready = True","What type of value is True?","String","Boolean","Integer",1,"True is a Boolean value."),
+ q("Value types","type() reports the type of a value.","print(type(7))","Which type does 7 have?","str","bool","int",2,"A whole number such as 7 is an int."),
+ q("Convert text to a number","int() converts suitable numeric text into an integer.","age = int(\"14\")","What type is age?","int","str","bool",0,"int() converts the string 14 into the integer 14."),
+ q("Get user input","input() returns what the user types as text.","name = input(\"Name: \")","What does input() return?","Always a number","The text entered","The variable name",1,"The entered response is returned as a string."),
+ q("Rounding numbers","round() rounds a number to the nearest whole number by default.","print(round(4.6))","What is displayed?","4","5","4.6",1,"4.6 rounds to 5."),
+ q("Division","The / operator performs normal division.","print(8 / 2)","What is displayed?","4","4.0","82",1,"Normal division returns 4.0 here."),
+ q("Remainder","% gives the remainder after division.","print(10 % 3)","What is displayed?","3","1","0",1,"Three fits into ten three times, leaving 1."),
+ q("String length","len() returns the number of characters in a string.","print(len(\"Python\"))","What number is displayed?","5","6","7",1,"Python has six characters.")
+ )),
+ PythonSection("Know Some — Getting Comfortable","Use decisions, loops, lists and functions to build useful programs.",listOf(
+ q("An if statement","if runs its indented block when its condition is true.","if 5 > 3:\n    print(\"Yes\")","What is displayed?","No","Yes","5 > 3",1,"5 is greater than 3, so the block runs."),
+ q("An else branch","else runs when the matching if condition is false.","if 2 > 5:\n    print(\"A\")\nelse:\n    print(\"B\")","What is displayed?","A","B","Nothing",1,"2 > 5 is false, so else runs."),
+ q("Compare equality","== checks equality; = assigns a value.","print(4 == 4)","What is displayed?","True","False","4",0,"Both sides are equal, so the comparison is True."),
+ q("A for loop","for repeats a block for each item in a sequence.","for n in range(3):\n    print(n)","Which numbers are printed?","1, 2, 3","0, 1, 2","0, 1, 2, 3",1,"range(3) produces 0, 1 and 2."),
+ q("A while loop","while repeats as long as its condition remains true.","count = 0\nwhile count < 2:\n    count += 1","How many times does the loop run?","1","2","3",1,"It runs for count 0 and 1, then stops at 2."),
+ q("Lists","A list stores multiple values in order.","pets = [\"cat\", \"dog\"]","How many items are in pets?","1","2","3",1,"The list contains cat and dog."),
+ q("List positions","Python list indexes start at zero.","colours = [\"red\", \"blue\"]\nprint(colours[0])","What is displayed?","blue","red","0",1,"Index 0 refers to the first item, red."),
+ q("Add to a list","append() adds one item to the end of a list.","items = [1, 2]\nitems.append(3)","What is the list afterwards?","[1, 2]","[3, 1, 2]","[1, 2, 3]",2,"append(3) adds 3 at the end."),
+ q("Define a function","def begins a function definition.","def greet():\n    print(\"Hi\")","Which keyword defines the function?","func","def","make",1,"Python uses def to define a function."),
+ q("Call a function","A function runs when you call it by name with parentheses.","def greet():\n    print(\"Hi\")\ngreet()","What is displayed?","greet","Hi","Nothing",1,"The final line calls greet(), so its print statement runs.")
+ )),
+ PythonSection("Intermediate — Problem Solver","Organise data, handle errors and write reusable code.",listOf(
+ q("Dictionary keys","A dictionary stores values associated with keys.","user = {\"name\": \"Mia\"}\nprint(user[\"name\"])","What is displayed?","name","Mia","user",1,"The key name maps to the value Mia."),
+ q("Loop through a list","A for loop visits each list item in order.","for fruit in [\"pear\", \"plum\"]:\n    print(fruit)","What is printed second?","pear","plum","fruit",1,"plum is the second item."),
+ q("Use continue","continue skips the rest of the current loop iteration.","for n in range(3):\n    if n == 1:\n        continue\n    print(n)","Which values are printed?","0 and 2","0, 1 and 2","1 only",0,"The iteration for 1 is skipped."),
+ q("Use break","break exits the nearest loop immediately.","for n in range(5):\n    if n == 2:\n        break\n    print(n)","What is the last value printed?","1","2","4",0,"The loop stops at 2 before printing it."),
+ q("Default parameters","A default parameter is used when the caller leaves that argument out.","def greet(name=\"Coder\"):\n    print(name)\ngreet()","What is displayed?","name","Coder","Nothing",1,"The default value Coder is used."),
+ q("Return values","return sends a value back to the caller.","def double(n):\n    return n * 2\nprint(double(4))","What is displayed?","4","6","8",2,"double(4) returns 8."),
+ q("Handle an error","try and except let a program respond to an exception.","try:\n    number = int(\"cat\")\nexcept ValueError:\n    print(\"Invalid\")","Which message is displayed?","Invalid","cat","ValueError",0,"int(\"cat\") raises ValueError, which the except block handles."),
+ q("Read a file safely","with manages a file resource and closes it when the block ends.","with open(\"notes.txt\") as file:\n    text = file.read()","What does with help manage?","The file resource","The screen brightness","The Python version",0,"The with statement manages the file context and cleanup."),
+ q("Import a module","import makes a module's functionality available.","import math\nprint(math.sqrt(9))","What is displayed?","6","3.0","9",1,"The square root of 9 is 3.0."),
+ q("List comprehension","A list comprehension creates a list from an iterable and an expression.","squares = [n * n for n in range(3)]","What is squares?","[0, 1, 4]","[1, 4, 9]","[0, 1, 2]",0,"The values 0, 1 and 2 are squared.")
+ )),
+ PythonSection("Expert — Python Power","Explore iteration, scope, generators and advanced language behaviour.",listOf(
+ q("Enumerate","enumerate() provides an index alongside each item.","for i, name in enumerate([\"A\", \"B\"]):\n    print(i, name)","What index is paired with B?","0","1","2",1,"The second item has index 1."),
+ q("Zip","zip() combines items from iterables position by position.","pairs = list(zip([1, 2], [\"a\", \"b\"]))","How many pairs are created?","1","2","4",1,"There are two matching positions, so two pairs are created."),
+ q("Sets","A set stores unique values and removes duplicates.","values = {2, 2, 3}","How many distinct values are in values?","1","2","3",1,"The duplicate 2 is stored only once."),
+ q("Tuple basics","A tuple is an ordered sequence that cannot be changed in place.","point = (3, 4)","Which description fits point?","A mutable list","An immutable tuple","A dictionary",1,"Parentheses with comma-separated values create a tuple here."),
+ q("Lambda","lambda creates a small anonymous function expression.","triple = lambda n: n * 3\nprint(triple(4))","What is displayed?","7","12","16",1,"The lambda multiplies 4 by 3."),
+ q("Variable scope","A local variable defined inside a function is normally local to that function.","def show():\n    message = \"Hi\"\n    print(message)","Where is message defined?","Inside show()","At module level","Inside print()",0,"message is assigned inside the function body."),
+ q("Finally blocks","A finally block runs as the try statement exits.","try:\n    print(\"Work\")\nfinally:\n    print(\"Done\")","Which statement is true about finally?","It only runs after errors","It runs as the try exits","It prevents all errors",1,"finally runs when the try statement exits, including after an exception."),
+ q("Generators","yield produces a value from a generator and pauses its execution.","def numbers():\n    yield 1\n    yield 2","What does yield produce here?","Generated values","A dictionary","A syntax error",0,"Each yield provides the next value as the generator is iterated."),
+ q("Sort with a key","sorted() can use key to calculate the value used for ordering.","words = [\"pear\", \"fig\", \"banana\"]\nprint(sorted(words, key=len)[0])","Which word comes first?","banana","pear","fig",2,"Sorting by length puts the three-letter word fig first."),
+ q("Object equality","== checks value equality, while is checks object identity.","a = [1]\nb = [1]\nprint(a == b)","What is displayed?","True","False","None",0,"The lists have equal contents, so == is True.")
+ ))
+)
 
 @Composable
-private fun LearnScreen(completedLessons: Int, onLessonComplete: (Int) -> Unit, onWrong: () -> Unit) {
-    var selectedLesson by remember { mutableIntStateOf(0) }
-    var difficulty by remember { mutableStateOf("Beginner") }
-    var showDifficulty by remember { mutableStateOf(false) }
+private fun LearnScreen(completedQuestions: Int, onQuestionComplete: () -> Unit, onWrong: () -> Unit) {
+    var selectedSection by remember { mutableIntStateOf(-1) }
+    var questionIndex by remember { mutableIntStateOf(0) }
     var answered by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
-    val lesson = if (selectedLesson > 0) lessonFor(selectedLesson, difficulty) else null
+    val skipped = remember { mutableStateListOf<Int>() }
+    val section = pythonSections.getOrNull(selectedSection)
+    val lesson = section?.lessons?.getOrNull(questionIndex)
 
-    if (selectedLesson == 0) {
+    if (section == null) {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text("Python learning path", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("Choose a lesson. Each one builds on the previous lesson.", color = Muted)
-                Text("$completedLessons / 5 lessons completed", color = Accent, fontWeight = FontWeight.Bold)
-                LinearProgressIndicator(progress = { (completedLessons / 5f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
+                Text("50 small steps. Every section builds on the last.", color = Muted)
+                Text(completedQuestions.toString() + " / 50 questions completed", color = Accent, fontWeight = FontWeight.Bold)
+                LinearProgressIndicator(progress = { (completedQuestions / 50f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
             }
-            items(5) { index ->
-                val number = index + 1
-                val unlocked = number <= completedLessons + 1
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = unlocked) {
-                        selectedLesson = number
-                        showDifficulty = true
-                        answered = false
-                        feedback = null
-                    },
-                    colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (number <= completedLessons) "✓" else if (unlocked) "▶" else "🔒", color = Accent, fontSize = 20.sp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Lesson $number", color = Muted, fontSize = 11.sp)
-                            Text(listOf("Meet print()", "Variables", "Numbers and maths", "Getting input", "Making decisions")[index], fontWeight = FontWeight.Bold)
+            items(pythonSections.size) { index ->
+                val start = index * 10
+                val unlocked = completedQuestions >= start
+                val done = completedQuestions >= start + 10
+                Card(modifier = Modifier.fillMaxWidth().clickable(enabled = unlocked) {
+                    selectedSection = index
+                    questionIndex = (completedQuestions - start).coerceIn(0, 9)
+                    skipped.clear()
+                    answered = false
+                    feedback = null
+                }, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (done) "✓" else if (unlocked) "▶" else "🔒", color = Accent)
+                            Spacer(Modifier.width(10.dp))
+                            Text(pythonSections[index].name, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(if (done) "Complete" else if (unlocked) "Start" else "Locked", color = Muted, fontSize = 12.sp)
                         }
-                        Text(if (number <= completedLessons) "Completed" else if (unlocked) "Start" else "Locked", color = if (unlocked) Accent else Muted, fontSize = 12.sp)
+                        Text(pythonSections[index].subtitle, color = Muted, fontSize = 12.sp)
+                        Text((completedQuestions - start).coerceIn(0, 10).toString() + " / 10 questions", color = Accent, fontSize = 12.sp)
                     }
                 }
             }
-            item { Text("Complete a lesson correctly to unlock the next one. You can replay completed lessons.", color = Muted, fontSize = 12.sp) }
+            item { Text("Skipped questions return in a review queue. You must answer every question to unlock the next section.", color = Muted, fontSize = 12.sp) }
         }
-    } else if (showDifficulty) {
-        AlertDialog(
-            onDismissRequest = { showDifficulty = false; selectedLesson = 0 },
-            title = { Text("Choose your difficulty") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Beginner", "Intermediate", "Expert").forEach { level ->
-                        OutlinedButton(onClick = {
-                            difficulty = level
-                            showDifficulty = false
-                            answered = false
-                            feedback = null
-                        }, modifier = Modifier.fillMaxWidth()) { Text(level) }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showDifficulty = false; selectedLesson = 0 }) { Text("Cancel") } },
-            containerColor = Panel
-        )
     } else if (lesson != null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = { selectedLesson = 0; answered = false; feedback = null }) { Text("← All lessons") }
-            Text("Python • Lesson $selectedLesson • $difficulty", color = Accent, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { selectedSection = -1; answered = false; feedback = null }) { Text("← All sections") }
+            Text(section.name + " • Question " + (questionIndex + 1) + " of 10", color = Accent, fontWeight = FontWeight.Bold)
+            LinearProgressIndicator(progress = { (questionIndex + 1) / 10f }, modifier = Modifier.fillMaxWidth(), color = Accent)
             Text(lesson.title, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Text(lesson.explanation, color = Muted)
             CardBlock {
                 Text("Example", color = Muted, fontWeight = FontWeight.Bold)
                 Text(lesson.example, color = Color(0xFF9FE6C0), fontSize = 15.sp)
             }
-            Text("Knowledge check", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Your turn", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(lesson.question)
             lesson.answers.forEachIndexed { index, answer ->
-                OutlinedButton(
-                    onClick = {
-                        if (!answered) {
-                            answered = true
-                            if (index == lesson.correctIndex) {
-                                feedback = "Correct! " + lesson.feedback
-                                onLessonComplete(selectedLesson)
-                            } else {
-                                feedback = "Not quite. Review the explanation and try again."
-                                onWrong()
-                            }
+                OutlinedButton(onClick = {
+                    if (!answered) {
+                        answered = true
+                        if (index == lesson.correctIndex) {
+                            feedback = "Correct! " + lesson.feedback
+                            skipped.remove(questionIndex)
+                            onQuestionComplete()
+                        } else {
+                            feedback = "Not quite. " + lesson.feedback
+                            onWrong()
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !answered
-                ) { Text(answer) }
+                    }
+                }, modifier = Modifier.fillMaxWidth(), enabled = !answered) { Text(answer) }
             }
             feedback?.let { Text(it, color = if (it.startsWith("Correct")) Color(0xFF9FE6C0) else Color(0xFFFFC36B)) }
             if (answered && feedback?.startsWith("Correct") == true) {
-                Button(onClick = { selectedLesson = 0; answered = false; feedback = null }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (selectedLesson < 5) "Back to lessons" else "Finish course")
+                Button(onClick = {
+                    answered = false
+                    feedback = null
+                    if (questionIndex < 9) questionIndex++
+                    else if (skipped.isNotEmpty()) questionIndex = skipped.removeAt(0)
+                    else selectedSection = -1
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (questionIndex == 9 && skipped.isEmpty()) "Finish section" else "Next question")
                 }
             } else if (answered) {
                 TextButton(onClick = { answered = false; feedback = null }) { Text("Try again") }
             }
+            TextButton(onClick = {
+                if (!skipped.contains(questionIndex)) skipped.add(questionIndex)
+                answered = false
+                feedback = null
+                if (questionIndex < 9) questionIndex++
+                else if (skipped.isNotEmpty()) questionIndex = skipped.removeAt(0)
+            }, enabled = !answered) { Text("Skip for now — ask me again later") }
+            if (skipped.isNotEmpty()) Text(skipped.size.toString() + " question(s) waiting in your review queue.", color = Muted, fontSize = 12.sp)
         }
     }
 }
