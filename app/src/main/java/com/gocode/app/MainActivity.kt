@@ -216,6 +216,7 @@ private fun LearnScreen(completedQuestions: Int, onQuestionComplete: () -> Unit,
     var selectedSection by remember { mutableIntStateOf(-1) }
     var questionIndex by remember { mutableIntStateOf(0) }
     var answered by remember { mutableStateOf(false) }
+    var reviewingSkipped by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
     val skipped = remember { mutableStateListOf<Int>() }
     val section = pythonSections.getOrNull(selectedSection)
@@ -237,6 +238,7 @@ private fun LearnScreen(completedQuestions: Int, onQuestionComplete: () -> Unit,
                     selectedSection = index
                     questionIndex = (completedQuestions - start).coerceIn(0, 9)
                     skipped.clear()
+                    reviewingSkipped = false
                     answered = false
                     feedback = null
                 }, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
@@ -287,8 +289,11 @@ private fun LearnScreen(completedQuestions: Int, onQuestionComplete: () -> Unit,
                 Button(onClick = {
                     answered = false
                     feedback = null
-                    if (questionIndex < 9) questionIndex++
-                    else if (skipped.isNotEmpty()) questionIndex = skipped.removeAt(0)
+                    if (reviewingSkipped) {
+                        if (skipped.isNotEmpty()) questionIndex = skipped.removeAt(0)
+                        else { selectedSection = -1; reviewingSkipped = false }
+                    } else if (questionIndex < 9) questionIndex++
+                    else if (skipped.isNotEmpty()) { reviewingSkipped = true; questionIndex = skipped.removeAt(0) }
                     else selectedSection = -1
                 }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (questionIndex == 9 && skipped.isEmpty()) "Finish section" else "Next question")
@@ -300,8 +305,11 @@ private fun LearnScreen(completedQuestions: Int, onQuestionComplete: () -> Unit,
                 if (!skipped.contains(questionIndex)) skipped.add(questionIndex)
                 answered = false
                 feedback = null
-                if (questionIndex < 9) questionIndex++
-                else if (skipped.isNotEmpty()) questionIndex = skipped.removeAt(0)
+                if (reviewingSkipped) {
+                    if (skipped.isNotEmpty()) questionIndex = skipped.removeAt(0)
+                    else questionIndex = questionIndex
+                } else if (questionIndex < 9) questionIndex++
+                else { reviewingSkipped = true; questionIndex = skipped.removeAt(0) }
             }, enabled = !answered) { Text("Skip for now — ask me again later") }
             if (skipped.isNotEmpty()) Text(skipped.size.toString() + " question(s) waiting in your review queue.", color = Muted, fontSize = 12.sp)
         }
