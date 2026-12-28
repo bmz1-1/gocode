@@ -156,25 +156,119 @@ private fun LearnScreen(onCorrect: () -> Unit, onWrong: () -> Unit) {
 
 @Composable
 private fun CodeScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit) {
-    var code by remember { mutableStateOf("print(\"Hello, GoCode!\")") }
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Code playground", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Python • Editor preview", color = Muted)
-        CardBlock {
-            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text("main.py", color = Accent, fontWeight = FontWeight.Bold); Text("Python", color = Muted)
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("gocode_projects", ComponentActivity.MODE_PRIVATE) }
+    var code by remember { mutableStateOf(prefs.getString("last_code", "print(\"Hello, GoCode!\")") ?: "print(\"Hello, GoCode!\")") }
+    var output by remember { mutableStateOf("Run your code to see supported output here.") }
+    var diagnostics by remember { mutableStateOf("No checks run yet.") }
+    var projectName by remember { mutableStateOf(prefs.getString("project_name", "main.py") ?: "main.py") }
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var showOpenDialog by remember { mutableStateOf(false) }
+
+    fun checkCode(): String {
+        val issues = mutableListOf<String>()
+        val typoFixes = mapOf("pritn" to "print", "improt" to "import", "retrun" to "return", "lenght" to "length")
+        typoFixes.forEach { (wrong, right) ->
+            if (Regex("\\b$wrong\\b").containsMatchIn(code)) issues += "Possible spelling mistake: '$wrong' — did you mean '$right'?"
+        }
+        val openCount = code.count { it == '(' }
+        val closeCount = code.count { it == ')' }
+        if (openCount != closeCount) issues += "Bracket check: the number of opening and closing parentheses does not match."
+        code.lines().forEachIndexed { index, line ->
+            val trimmed = line.trim()
+            if ((trimmed.startsWith("if ") || trimmed.startsWith("for ") || trimmed.startsWith("while ") || trimmed.startsWith("def ")) && !trimmed.endsWith(":")) {
+                issues += "Line ${index + 1}: this statement usually needs a colon (:) at the end."
             }
-            OutlinedTextField(value = code, onValueChange = { code = it }, modifier = Modifier.fillMaxWidth().height(190.dp),
+        }
+        return if (issues.isEmpty()) "No basic issues found. This is a simple checker, not a full Python debugger." else issues.joinToString("\n")
+    }
+
+    fun runPreview(): String {
+        val lines = code.lines()
+        val results = mutableListOf<String>()
+        val printPattern = Regex("^\\s*print\\(\\s*([\"'])(.*?)\\1\\s*\\)\\s*(#.*)?$")
+        lines.forEachIndexed { index, line ->
+            val match = printPattern.matchEntire(line)
+            if (match != null) results += match.groupValues[2]
+            else if (line.trim().isNotEmpty() && !line.trim().startsWith("#") && !line.trim().startsWith("if ") && !line.trim().startsWith("for ") && !line.trim().startsWith("while ") && !line.trim().startsWith("def ")) {
+                return "Preview stopped at line ${index + 1}. This prototype only previews simple print(\"text\") statements; it does not execute Python."
+            }
+        }
+        return if (results.isEmpty()) "No supported print() output found. This is a limited preview, not a real Python runtime." else results.joinToString("\n")
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Code playground", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Python • Local editor prototype", color = Muted)
+        CardBlock {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(projectName, color = Accent, fontWeight = FontWeight.Bold)
+                Text("Python", color = Muted)
+            }
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it; prefs.edit().putString("last_code", it).apply() },
+                modifier = Modifier.fillMaxWidth().height(210.dp),
                 textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFFB8F2D0), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 14.sp),
-                label = { Text("Your code") })
+                label = { Text("Write Python code") }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { showSaveDialog = true }, modifier = Modifier.weight(1f)) { Text("Save") }
+                OutlinedButton(onClick = { showOpenDialog = true }, modifier = Modifier.weight(1f)) { Text("Open") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { diagnostics = checkCode() }, modifier = Modifier.weight(1f)) { Text("Check code") }
+                Button(onClick = { output = runPreview() }, modifier = Modifier.weight(1f)) { Text("Run preview") }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Beginner assistance", modifier = Modifier.weight(1f))
                 Switch(checked = beginnerHelp, onCheckedChange = onToggle)
             }
-            Text("Code execution, syntax checking and project saving are planned next.", color = Muted, fontSize = 12.sp)
+            Text("Autosaves your latest edits on this device. The run button is a limited print() preview, not full Python execution.", color = Muted, fontSize = 11.sp)
         }
-        Text("Output preview", fontWeight = FontWeight.Bold)
-        CardBlock { Text("Your output will appear here when the code runner is added.", color = Muted) }
+        Text("Code checker", fontWeight = FontWeight.Bold)
+        CardBlock { Text(diagnostics, color = if (diagnostics.startsWith("No basic")) Color(0xFF9FE6C0) else Color(0xFFFFC36B)) }
+        Text("Output", fontWeight = FontWeight.Bold)
+        CardBlock { Text(output, color = Color(0xFF9FE6C0)) }
+    }
+
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { Text("Save project") },
+            text = { OutlinedTextField(value = projectName, onValueChange = { projectName = it }, label = { Text("Project name") }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val safeName = projectName.trim().ifBlank { "main.py" }
+                    projectName = safeName
+                    prefs.edit().putString("project_name", safeName).putString("saved_code", code).putString("last_code", code).apply()
+                    showSaveDialog = false
+                    output = "Saved '$safeName' on this device."
+                }) { Text("Save project") }
+            },
+            dismissButton = { TextButton(onClick = { showSaveDialog = false }) { Text("Cancel") } },
+            containerColor = Panel
+        )
+    }
+    if (showOpenDialog) {
+        AlertDialog(
+            onDismissRequest = { showOpenDialog = false },
+            title = { Text("Open saved project") },
+            text = { Text(if (prefs.contains("saved_code")) "Load '${prefs.getString("project_name", "main.py")}' from this device?" else "No saved project yet. Save your code first.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val saved = prefs.getString("saved_code", null)
+                    if (saved != null) {
+                        code = saved
+                        projectName = prefs.getString("project_name", "main.py") ?: "main.py"
+                        output = "Opened '$projectName'."
+                    }
+                    showOpenDialog = false
+                }, enabled = prefs.contains("saved_code")) { Text("Open project") }
+            },
+            dismissButton = { TextButton(onClick = { showOpenDialog = false }) { Text("Close") } },
+            containerColor = Panel
+        )
     }
 }
 
