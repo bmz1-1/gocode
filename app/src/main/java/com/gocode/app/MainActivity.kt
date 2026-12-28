@@ -147,7 +147,7 @@ private data class LessonContent(
 
 private fun lessonFor(number: Int, difficulty: String): LessonContent {
     val beginner = listOf(
-        LessonContent("Meet print()", "print() displays text or values in the output.", "print(\"Hello, world!\")", "Which command displays text?", listOf("show(\"Hi\")", "print(\"Hi\")", "echo(\"Hi\")"), 1, "print() sends text to the output."),
+        LessonContent("Meet print()", "print() displays text or values in the output. The text inside quotation marks is what appears; the print() command itself is not shown.", "print(\"Hello, world!\")", "Run the example above. What exact text appears in the output?", listOf("Hello, world!", "print(\"Hello, world!\")", "Nothing appears"), 0, "Correct! print() displays the text inside the quotation marks, so the output is Hello, world!"),
         LessonContent("Variables", "A variable gives a value a name so you can use it later.", "name = \"Alex\"\nprint(name)", "Which line stores 12 in score?", listOf("score == 12", "score = 12", "12 = score"), 1, "A single = assigns a value to a variable."),
         LessonContent("Numbers and maths", "Python can calculate with numbers using +, -, * and /.", "total = 4 + 3\nprint(total)", "What does 6 * 2 calculate?", listOf("8", "12", "62"), 1, "The * operator means multiplication."),
         LessonContent("Getting input", "input() asks the person running a program to type something. It returns text.", "name = input(\"Your name: \")", "Which function asks the user to type?", listOf("input()", "ask()", "type()"), 0, "input() reads text entered by the user."),
