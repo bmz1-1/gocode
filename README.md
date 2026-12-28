@@ -21,3 +21,6 @@ GoCode is a free Android coding-learning app built with Kotlin and Jetpack Compo
 Open this repository in Android Studio with JDK 17 and Android SDK 35 installed, then sync Gradle and run the app configuration.
 
 This is an early prototype, not a finished release. The editor currently previews text; it does not execute code yet. Progress is currently stored locally on the device. All planned features are intended to remain free, with no ads or subscriptions.
+
+## Automated APK builds
+Every push to `main` and every pull request targeting `main` runs the Android debug APK workflow. The generated `GoCode-debug-apk` can be downloaded from the successful run's Artifacts section. The workflow can also be started manually from the Actions tab.
