@@ -110,7 +110,7 @@ private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completedLessons
         item { Text("Your coding journey", fontSize = 25.sp, fontWeight = FontWeight.Bold); Text("Small steps. Real skills. Your next project starts here.", color = Muted) }
         item { CardBlock {
             Text("YOUR PROGRESS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(if (completedLessons > 0) "$completedLessons lessons completed" else "Ready to begin?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(if (completedLessons > 0) "$completedLessons questions completed" else "Ready to begin?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("$xp XP • Level " + (xp / 100 + 1), color = Accent, fontWeight = FontWeight.Bold)
             LinearProgressIndicator(progress = { (completedLessons / 50f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
             Text(if (completedLessons > 0) "Your next lesson is ready when you are." else "Complete your first lesson to start tracking progress.", color = Muted)
