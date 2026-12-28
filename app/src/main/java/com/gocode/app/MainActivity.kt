@@ -181,7 +181,7 @@ private fun LearnScreen(completedLessons: Int, onLessonComplete: (Int) -> Unit, 
     val lesson = if (selectedLesson > 0) lessonFor(selectedLesson, difficulty) else null
 
     if (selectedLesson == 0) {
-        LazyColumn(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text("Python learning path", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("Choose a lesson. Each one builds on the previous lesson.", color = Muted)
