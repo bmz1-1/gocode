@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,11 +84,11 @@ fun GoCodeApp() {
                     }
                 }
                 when (tab) {
-                    "Home" -> HomeScreen({ tab = "Learn" }, { tab = "Code" }, completed, xp)
+                    "Home" -> HomeScreen({ tab = "Learn" }, { tab = "Code" }, completedLessons, xp)
                     "Learn" -> LearnScreen(completedLessons = completedLessons, onLessonComplete = { lessonNumber -> if (lessonNumber > completedLessons) { completedLessons = lessonNumber; completed = true; xp += 25 } }, onWrong = { if (lives > 0) lives-- })
                     "Code" -> CodeScreen(beginnerHelp, { beginnerHelp = it })
                     "Awards" -> AwardsScreen(completed, xp)
-                    else -> ProfileScreen(beginnerHelp, xp)
+                    else -> ProfileScreen(beginnerHelp, { beginnerHelp = it }, xp)
                 }
             }
         }
@@ -102,16 +104,16 @@ fun GoCodeApp() {
 }
 
 @Composable
-private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completed: Boolean, xp: Int) {
+private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completedLessons: Int, xp: Int) {
     var selectedCourse by remember { mutableStateOf<String?>(null) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Your coding journey", fontSize = 25.sp, fontWeight = FontWeight.Bold); Text("Small steps. Real skills. Your next project starts here.", color = Muted) }
         item { CardBlock {
             Text("YOUR PROGRESS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(if (completed) "1 lesson completed" else "Ready to begin?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(if (completedLessons > 0) "$completedLessons lessons completed" else "Ready to begin?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("$xp XP • Level " + (xp / 100 + 1), color = Accent, fontWeight = FontWeight.Bold)
-            LinearProgressIndicator(progress = { if (completed) .12f else 0f }, modifier = Modifier.fillMaxWidth(), color = Accent)
-            Text(if (completed) "Keep the momentum going." else "Complete your first lesson to start tracking progress.", color = Muted)
+            LinearProgressIndicator(progress = { (completedLessons / 5f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
+            Text(if (completedLessons > 0) "Your next lesson is ready when you are." else "Complete your first lesson to start tracking progress.", color = Muted)
         } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             QuickCard("Continue learning", "Python basics", Icons.Default.MenuBook, onLearn, Modifier.weight(1f))
@@ -412,28 +414,34 @@ private fun CodeScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit) {
 
 @Composable
 private fun AwardsScreen(completed: Boolean, xp: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Achievements", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Every step counts. Total: $xp XP", color = Muted)
-        FeatureRow("🌱", "First steps", if (completed) "Unlocked • First lesson completed" else "Locked • Complete your first lesson")
-        FeatureRow("🔥", "Keep the streak", "Locked • Learn on multiple days")
-        FeatureRow("🧩", "Problem solver", "Locked • Complete 10 challenges")
-        FeatureRow("🛠", "Builder", "Locked • Finish your first project")
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Text("Achievements", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
+        item { Text("Milestones earned through learning. Total: $xp XP", color = Muted) }
+        item { FeatureRow("🌱", "First steps", if (completed) "Unlocked • First lesson completed" else "Locked • Complete your first lesson") }
+        item { FeatureRow("⭐", "Rising coder", if (xp >= 100) "Unlocked • Earn 100 XP" else "Locked • Earn 100 XP ($xp/100)") }
+        item { FeatureRow("📚", "Learning in progress", "Complete lessons to build your course progress.") }
     }
 }
 
 @Composable
-private fun ProfileScreen(beginnerHelp: Boolean, xp: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Your profile", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        CardBlock {
+private fun ProfileScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit, xp: Int) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Text("Your profile", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
+        item { CardBlock {
             Text("CODER LEVEL", color = Muted, fontSize = 11.sp)
             Text("Level " + (xp / 100 + 1) + " • " + if (xp < 100) "New coder" else "Growing coder", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("$xp XP earned • " + (100 - (xp % 100)) + " XP to next level", color = Muted)
-        }
-        FeatureRow("🎯", "Learning goal", "Daily goal settings are not implemented yet.")
-        FeatureRow("🔒", "Free forever", "No subscriptions, adverts or paid features.")
-        Text(if (beginnerHelp) "Beginner assistance is on." else "Beginner assistance is off.", color = Muted)
+        } }
+        item { CardBlock {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Beginner assistance", fontWeight = FontWeight.Bold)
+                    Text(if (beginnerHelp) "Step-by-step hints are enabled." else "You will see shorter explanations.", color = Muted, fontSize = 12.sp)
+                }
+                Switch(checked = beginnerHelp, onCheckedChange = onToggle)
+            }
+        } }
+        item { FeatureRow("🔒", "Free forever", "No subscriptions, adverts or paid features.") }
     }
 }
 
