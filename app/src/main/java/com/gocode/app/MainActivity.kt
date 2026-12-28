@@ -106,7 +106,7 @@ fun GoCodeApp() {
 @Composable
 private fun HomeScreen(onLearn: () -> Unit, onCode: () -> Unit, completedLessons: Int, xp: Int) {
     var selectedCourse by remember { mutableStateOf<String?>(null) }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Your coding journey", fontSize = 25.sp, fontWeight = FontWeight.Bold); Text("Small steps. Real skills. Your next project starts here.", color = Muted) }
         item { CardBlock {
             Text("YOUR PROGRESS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -234,7 +234,7 @@ private fun LearnScreen(completedLessons: Int, onLessonComplete: (Int) -> Unit, 
             containerColor = Panel
         )
     } else if (lesson != null) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(onClick = { selectedLesson = 0; answered = false; feedback = null }) { Text("← All lessons") }
             Text("Python • Lesson $selectedLesson • $difficulty", color = Accent, fontWeight = FontWeight.Bold)
             Text(lesson.title, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -414,7 +414,7 @@ private fun CodeScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit) {
 
 @Composable
 private fun AwardsScreen(completed: Boolean, xp: Int) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Achievements", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
         item { Text("Milestones earned through learning. Total: $xp XP", color = Muted) }
         item { FeatureRow("🌱", "First steps", if (completed) "Unlocked • First lesson completed" else "Locked • Complete your first lesson") }
@@ -425,7 +425,7 @@ private fun AwardsScreen(completed: Boolean, xp: Int) {
 
 @Composable
 private fun ProfileScreen(beginnerHelp: Boolean, onToggle: (Boolean) -> Unit, xp: Int) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Your profile", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
         item { CardBlock {
             Text("CODER LEVEL", color = Muted, fontSize = 11.sp)
